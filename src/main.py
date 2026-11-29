@@ -17,6 +17,10 @@ from game_over_menu import GameOverMenu
 from pause_menu import PauseMenu
 from boss import Boss
 from hud import HUD
+from score_manager import ScoreManager
+from ranking_menu import RankingMenu 
+from name_entry_menu import NameEntryMenu
+
 
 #Compilação do jogo
 if getattr(sys, "frozen", False):
@@ -41,7 +45,10 @@ main_menu = Menu()
 settings_menu = SettingsMenu(main_menu.background_frames)
 map_manager = mapManager(1, audio=audio)
 hud = HUD()
+score_manager = ScoreManager(max_entries=5)
 game_over_menu = GameOverMenu()
+name_entry_menu = NameEntryMenu(score_manager)
+ranking_menu = RankingMenu(score_manager, main_menu.background_frames)
 pause_menu = PauseMenu()
 map_music = []
 
@@ -146,16 +153,19 @@ while running:
                 
                 # confirma a opção com enter
                 if event.key == pygame.K_RETURN or event.key == pygame.K_SPACE:
-                        escolha = main_menu.get_selected_action()
-                        if escolha == "JOGAR":
-                            reset_game()
-                            game_state = "PLAYING"
+                    escolha = main_menu.get_selected_action()
+                    if escolha == "JOGAR":
+                        reset_game()
+                        game_state = "PLAYING"
 
-                        elif escolha == "OPÇÕES":
-                            game_state = "SETTINGS"
+                    elif escolha == "RANKING":
+                        game_state = "RANKING"
 
-                        elif escolha == "SAIR":
-                            running = False
+                    elif escolha == "OPÇÕES":
+                        game_state = "SETTINGS"
+
+                    elif escolha == "SAIR":
+                        running = False
                 elif event.key == pygame.K_ESCAPE:
                         running = False
 
@@ -192,11 +202,22 @@ while running:
                                 enemy.resize()
                             enemy.rect.clamp_ip(pygame.Rect(0, 0, settings.WIDTH, settings.HEIGHT))
 
+            elif game_state == "RANKING":
+                if event.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_ESCAPE):
+                    audio.play_menu_move()
+                    game_state = "MENU"
+
             elif game_state == "PLAYING":
                 if event.key in (pygame.K_ESCAPE, pygame.K_p):
                     pause_menu.selected_index = 0
                     game_state = "PAUSED"
-                    
+
+            elif game_state == "NAME_ENTRY":
+                done = name_entry_menu.handle_input(event, score, current_wave, audio)
+                if done:
+                    game_over_menu.selected_index = 0
+                    game_state = "GAME_OVER"
+
             elif game_state == "GAME_OVER":
                 if event.key in (pygame.K_UP, pygame.K_w, pygame.K_DOWN, pygame.K_s):
                     audio.play_menu_move()
@@ -340,25 +361,38 @@ while running:
                 current_sanity -= 32
                 if current_sanity <= 0:
                     current_sanity = 0
-                    game_state = "GAME_OVER"
+                    if score_manager.is_high_score(score):
+                        name_entry_menu.reset()
+                        game_state = "NAME_ENTRY"
+                    else:
+                        game_over_menu.selected_index = 0
+                        game_state = "GAME_OVER"
 
         #colisao do projétil w
         bullet_hits = pygame.sprite.spritecollide(player, enemy_bullet_group, False, collided=pygame.sprite.collide_mask)
         for b in bullet_hits:
             if player.hit():
 
-                audio.play_sound("src/assets/sounds/player_hit.mp3", 0.5)
+                audio.play_sound("src/assets/sounds/player_hit.mp3", 0.7)
                 b.kill() 
                 current_sanity -= 16
                 if current_sanity <= 0:
                     current_sanity = 0
-                    game_state = "GAME_OVER"
+                    if score_manager.is_high_score(score):
+                        name_entry_menu.reset()
+                        game_state = "NAME_ENTRY"
+                    else:
+                        game_over_menu.selected_index = 0
+                        game_state = "GAME_OVER"
 
     if game_state == "MENU": 
         main_menu.draw(screen)
 
     elif game_state == "SETTINGS":
         settings_menu.draw(audio, screen)
+
+    elif game_state == "RANKING":
+        ranking_menu.draw(screen)
 
     elif game_state in ("PLAYING", "PAUSED"):
         map_manager.draw(screen)
@@ -398,7 +432,10 @@ while running:
         if game_state == "PAUSED":
             pause_menu.draw(screen)
 
-    #GAMEOVER
+    #GAMEOVER e entrada do nome
+    elif game_state == "NAME_ENTRY":
+        name_entry_menu.draw(screen, score, current_wave)
+
     elif game_state == "GAME_OVER":
         game_over_menu.draw(screen, score, current_wave)
 

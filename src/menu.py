@@ -6,7 +6,7 @@ class Menu:
     def __init__(self):
         self.font_options = pygame.font.SysFont("arial", 32, bold=True)
         
-        self.options = ["JOGAR", "OPÇÕES", "SAIR"]
+        self.options = ["JOGAR", "RANKING", "OPÇÕES", "SAIR"]
         self.selected_index = 0
 
         # --- Background Animation Setup (Pillow) ---

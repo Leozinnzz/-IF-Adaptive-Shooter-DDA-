@@ -7,7 +7,7 @@ class GameOverMenu:
         self.selected_index = 0
         self.font_options = pygame.font.SysFont("arial", 26, bold=True)
         self.font_score = pygame.font.SysFont("arial", 22, bold=True)
-        
+
         self.image_path = "src/assets/img/menu/game_over.png"
         self.bg_image = None
         self.last_size = (0, 0)
