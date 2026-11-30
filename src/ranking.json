@@ -1,5 +1,10 @@
 [
     {
+        "name": "LZZZ",
+        "score": 1000,
+        "wave": 2
+    },
+    {
         "name": "LEOZINZZ",
         "score": 900,
         "wave": 1
@@ -16,11 +21,6 @@
     },
     {
         "name": "AAAA",
-        "score": 500,
-        "wave": 1
-    },
-    {
-        "name": "LEOA",
         "score": 500,
         "wave": 1
     }

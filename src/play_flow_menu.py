@@ -191,20 +191,6 @@ class PlayFlowMenu:
         start_y = int(settings.HEIGHT // 2.2)
         button_width = 460
 
-        crumb_parts = ["JOGAR"]
-        if self.step != "PLAYERS":
-            crumb_parts.append(self.selections["players"])
-        if self.step in ("CAMPAIGN_OPTIONS", "MAP_SELECT", "SHIP_SELECT"):
-            crumb_parts.append(self.selections["mode"])
-        if self.step == "SHIP_SELECT":
-            crumb_parts.append(self.selections["map"])
-
-        crumb_text = " > ".join(crumb_parts)
-        crumb_shadow = self.font_crumb.render(crumb_text, True, (0, 0, 0))
-        crumb_surf = self.font_crumb.render(crumb_text, True, (168, 255, 0))
-        crumb_pos = (center_x - button_width // 2 + 8, start_y - 52)
-        surface.blit(crumb_shadow, (crumb_pos[0] + 2, crumb_pos[1] + 2))
-        surface.blit(crumb_surf, crumb_pos)
 
         for i, (option, button_rect) in enumerate(zip(options, rects)):
             if i == self.selected_index:
