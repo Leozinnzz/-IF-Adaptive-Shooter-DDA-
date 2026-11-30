@@ -34,37 +34,92 @@ class SettingsMenu:
             frames.append(pygame_surface)
         return frames
 
+    def get_button_rects(self):
+        button_width = 460
+        button_height = 55
+        spacing = 70
+        center_x = settings.WIDTH // 3.5
+        start_y = settings.HEIGHT // 2.2
+        rects = []
+        for i in range(len(self.options)):
+            center_y = start_y + (i * spacing)
+            btn_rect = pygame.Rect(0, 0, button_width, button_height)
+            btn_rect.center = (center_x, center_y)
+            rects.append(btn_rect)
+        return rects
+
     def handle_input(self, event, audio):
-        if event.type == pygame.KEYDOWN:
+        rects = self.get_button_rects()
+
+        if event.type == pygame.MOUSEMOTION:
+            for i, rect in enumerate(rects):
+                if rect.collidepoint(event.pos):
+                    if self.selected_index != i:
+                        self.selected_index = i
+                        audio.play_menu_move()
+                    break
+
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            for i, rect in enumerate(rects):
+                if rect.collidepoint(event.pos):
+                    self.selected_index = i
+                    if i in (0, 1):
+                        blocks_start_x = rect.x + 230
+                        blocks_width = rect.width - 230 - 15
+                        rel_x = max(0, min(event.pos[0] - blocks_start_x, blocks_width))
+                        new_vol = round(rel_x / blocks_width, 1)
+                        if i == 0:
+                            audio.set_music_volume(new_vol)
+                        else:
+                            audio.set_sfx_volume(new_vol)
+                    elif i == 2:
+                        audio.play_menu_move()
+                        self.audio_on = not self.audio_on
+                        audio.set_mute(not self.audio_on)
+                    elif i == 3:
+                        audio.play_menu_move()
+                        self.fullscreen = not self.fullscreen
+                        return "TOGGLE_FULLSCREEN"
+                    elif i == 4:
+                        audio.play_menu_move()
+                        return "BACK"
+                    break
+
+        elif event.type == pygame.KEYDOWN:
             if event.key in (pygame.K_UP, pygame.K_w):
+                audio.play_menu_move()
                 self.selected_index = (self.selected_index - 1) % len(self.options)
             elif event.key in (pygame.K_DOWN, pygame.K_s):
+                audio.play_menu_move()
                 self.selected_index = (self.selected_index + 1) % len(self.options)
-            
             elif event.key in (pygame.K_LEFT, pygame.K_RIGHT, pygame.K_RETURN, pygame.K_SPACE, pygame.K_a, pygame.K_d):
-                
                 if self.selected_index == 0:
                     if event.key in (pygame.K_LEFT, pygame.K_a):
-                        novo_vol = max(0.0, audio.music_volume - 0.1)
-                        audio.set_music_volume(round(novo_vol, 1))
+                        audio.play_menu_move()
+                        audio.set_music_volume(round(max(0.0, audio.music_volume - 0.1), 1))
                     elif event.key in (pygame.K_RIGHT, pygame.K_d):
-                        novo_vol = min(1.0, audio.music_volume + 0.1)
-                        audio.set_music_volume(round(novo_vol, 1))
-
+                        audio.play_menu_move()
+                        audio.set_music_volume(round(min(1.0, audio.music_volume + 0.1), 1))
                 elif self.selected_index == 1:
                     if event.key in (pygame.K_LEFT, pygame.K_a):
-                        novo_vol = max(0.0, audio.sfx_volume - 0.1)
-                        audio.set_sfx_volume(round(novo_vol, 1))
+                        audio.play_menu_move()
+                        audio.set_sfx_volume(round(max(0.0, audio.sfx_volume - 0.1), 1))
                     elif event.key in (pygame.K_RIGHT, pygame.K_d):
-                        novo_vol = min(1.0, audio.sfx_volume + 0.1)
-                        audio.set_sfx_volume(round(novo_vol, 1))
-
-                elif self.selected_index == 2 and event.key in (pygame.K_RETURN, pygame.K_SPACE):  
+                        audio.play_menu_move()
+                        audio.set_sfx_volume(round(min(1.0, audio.sfx_volume + 0.1), 1))
+                elif self.selected_index == 2 and event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                    audio.play_menu_move()
                     self.audio_on = not self.audio_on
-                    audio.set_mute(not self.audio_on) 
-                
-                elif self.selected_index == 3 and event.key in (pygame.K_RETURN, pygame.K_SPACE): 
+                    audio.set_mute(not self.audio_on)
+                elif self.selected_index == 3 and event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                    audio.play_menu_move()
                     self.fullscreen = not self.fullscreen
+                    return "TOGGLE_FULLSCREEN"
+                elif self.selected_index == 4 and event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                    audio.play_menu_move()
+                    return "BACK"
+
+        return None
 
     def draw(self, audio, surface):
         self.current_frame += self.animation_speed
@@ -83,19 +138,9 @@ class SettingsMenu:
         self.options[3] = f"Tela Cheia: {'Ativada' if self.fullscreen else 'Desativada'}"
         self.options[4] = "VOLTAR"
 
-        button_width = 460  
-        button_height = 55  
-        spacing = 70        
+        rects = self.get_button_rects()
         
-        center_x = settings.WIDTH // 3.5  
-        start_y = settings.HEIGHT // 2.2 
-        
-        for i, option in enumerate(self.options):
-            center_y = start_y + (i * spacing)
-            
-            button_rect = pygame.Rect(0, 0, button_width, button_height)
-            button_rect.center = (center_x, center_y)
-            
+        for i, (option, button_rect) in enumerate(zip(self.options, rects)):
             if i in [0, 1]:
                 volume_atual = audio.music_volume if i == 0 else audio.sfx_volume
                 

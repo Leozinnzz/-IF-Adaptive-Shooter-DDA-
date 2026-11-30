@@ -20,6 +20,8 @@ from hud import HUD
 from score_manager import ScoreManager
 from ranking_menu import RankingMenu 
 from name_entry_menu import NameEntryMenu
+from play_flow_menu import PlayFlowMenu
+from credits_menu import CreditsMenu
 
 
 #Compilação do jogo
@@ -50,6 +52,8 @@ game_over_menu = GameOverMenu()
 name_entry_menu = NameEntryMenu(score_manager)
 ranking_menu = RankingMenu(score_manager, main_menu.background_frames)
 pause_menu = PauseMenu()
+play_flow_menu = PlayFlowMenu(main_menu.background_frames)
+credits_menu = CreditsMenu(main_menu.background_frames)
 map_music = []
 
 #Reiniciar todas as variáveis do jogo       
@@ -141,74 +145,56 @@ while running:
                 enemy.resize()
                 enemy.rect.clamp_ip(pygame.Rect(0, 0, settings.WIDTH, settings.HEIGHT))
 
-        elif event.type == pygame.KEYDOWN: 
+        elif event.type in (pygame.KEYDOWN, pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN):
             if game_state == "MENU":
-
-                if event.key in (pygame.K_UP, pygame.K_w, pygame.K_DOWN, pygame.K_s):
-                    audio.play_menu_move()
-                    
-
-                # passa o evento para tratar as setas digitadas pelo jogador
-                main_menu.handle_input(event)
-                
-                # confirma a opção com enter
-                if event.key == pygame.K_RETURN or event.key == pygame.K_SPACE:
-                    escolha = main_menu.get_selected_action()
-                    if escolha == "JOGAR":
-                        reset_game()
-                        game_state = "PLAYING"
-
-                    elif escolha == "RANKING":
-                        game_state = "RANKING"
-
-                    elif escolha == "OPÇÕES":
-                        game_state = "SETTINGS"
-
-                    elif escolha == "SAIR":
-                        running = False
-                elif event.key == pygame.K_ESCAPE:
-                        running = False
+                escolha = main_menu.handle_input(event, audio)
+                if escolha == "JOGAR":
+                    play_flow_menu.reset()
+                    game_state = "PLAY_FLOW"
+                elif escolha == "RANKING":
+                    ranking_menu.reset_selection()
+                    game_state = "RANKING"
+                elif escolha in ("CONFIGURAÇÕES", "OPÇÕES"):
+                    game_state = "SETTINGS"
+                elif escolha == "CRÉDITOS":
+                    game_state = "CREDITS"
+                elif escolha == "SAIR":
+                    running = False
+                elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                    running = False
 
             elif game_state == "SETTINGS":
-                if event.key in (pygame.K_UP, pygame.K_w, pygame.K_DOWN, pygame.K_s, pygame.K_LEFT, pygame.K_RIGHT, pygame.K_a, pygame.K_d):
-                    audio.play_menu_move()
-                settings_menu.handle_input(event, audio)
+                action = settings_menu.handle_input(event, audio)
+                if action == "BACK" or (event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE):
+                    game_state = "MENU"
+                elif action == "TOGGLE_FULLSCREEN":
+                    if settings_menu.fullscreen:
+                        screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+                        settings.WIDTH, settings.HEIGHT = screen.get_size()
+                    else:
+                        settings.WIDTH = 1280
+                        settings.HEIGHT = 720
+                        screen = pygame.display.set_mode((settings.WIDTH, settings.HEIGHT), pygame.RESIZABLE)
 
-                if event.key in (pygame.K_RETURN, pygame.K_SPACE):
-                    escolha = settings_menu.options[settings_menu.selected_index]
-                    
-                    if "VOLTAR" in escolha:
-                        game_state = "MENU"
-                        
-                    elif "Tela Cheia" in escolha:
-                        if settings_menu.fullscreen:
-                            screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
-                            settings.WIDTH, settings.HEIGHT = screen.get_size()
-                        else:
-                            settings.WIDTH = 1280
-                            settings.HEIGHT = 720
-                            screen = pygame.display.set_mode((settings.WIDTH, settings.HEIGHT), pygame.RESIZABLE)
+                    player.resize()
+                    player.rect.centerx = settings.WIDTH // 2
+                    player.rect.bottom = settings.HEIGHT - int(settings.HEIGHT * 0.05)
 
-                        
-                        player.resize()
-                        player.rect.centerx = settings.WIDTH // 2
-                        player.rect.bottom = settings.HEIGHT - int(settings.HEIGHT * 0.05)
-                        
-                        map_manager.resize()
-                        
-                        for enemy in enemy_group:
+                    map_manager.resize()
+
+                    for enemy in enemy_group:
+                        enemy.resize()
+                        if isinstance(enemy, Boss):
                             enemy.resize()
-                            if isinstance(enemy, Boss):
-                                enemy.resize()
-                            enemy.rect.clamp_ip(pygame.Rect(0, 0, settings.WIDTH, settings.HEIGHT))
+                        enemy.rect.clamp_ip(pygame.Rect(0, 0, settings.WIDTH, settings.HEIGHT))
 
             elif game_state == "RANKING":
-                if event.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_ESCAPE):
-                    audio.play_menu_move()
+                action = ranking_menu.handle_input(event, audio)
+                if action == "MENU":
                     game_state = "MENU"
 
             elif game_state == "PLAYING":
-                if event.key in (pygame.K_ESCAPE, pygame.K_p):
+                if event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_p):
                     pause_menu.selected_index = 0
                     game_state = "PAUSED"
 
@@ -219,23 +205,30 @@ while running:
                     game_state = "GAME_OVER"
 
             elif game_state == "GAME_OVER":
-                if event.key in (pygame.K_UP, pygame.K_w, pygame.K_DOWN, pygame.K_s):
-                    audio.play_menu_move()
+                escolha = game_over_menu.handle_input(event, audio)
+                if escolha == "TENTAR NOVAMENTE":
+                    reset_game()
+                    game_state = "PLAYING"
+                elif escolha == "VOLTAR AO MENU":
+                    game_over_menu.selected_index = 0
+                    game_state = "MENU"
+                elif escolha == "SAIR DO JOGO":
+                    running = False
 
-                game_over_menu.handle_input(event)
-
-                if event.key in (pygame.K_RETURN, pygame.K_SPACE):
-                    escolha = game_over_menu.get_selected_action()
-                    if escolha == "TENTAR NOVAMENTE":
+            elif game_state == "PLAY_FLOW":
+                result = play_flow_menu.handle_input(event, audio)
+                if result:
+                    if result["action"] == "BACK_TO_MENU":
+                        game_state = "MENU"
+                    elif result["action"] == "START_GAME":
                         reset_game()
                         game_state = "PLAYING"
-                    elif escolha == "VOLTAR AO MENU":
-                        game_over_menu.selected_index = 0
-                        game_state = "MENU"
-                    elif escolha == "SAIR DO JOGO":
-                        running = False
 
-            elif game_state == "PAUSED":
+            elif game_state == "CREDITS":
+                if credits_menu.handle_input(event, audio) == "MENU":
+                    game_state = "MENU"
+
+            elif game_state == "PAUSED" and event.type == pygame.KEYDOWN:
                 if event.key in (pygame.K_UP, pygame.K_w, pygame.K_DOWN, pygame.K_s):
                     audio.play_menu_move()
 
@@ -435,6 +428,12 @@ while running:
     #GAMEOVER e entrada do nome
     elif game_state == "NAME_ENTRY":
         name_entry_menu.draw(screen, score, current_wave)
+
+    elif game_state == "PLAY_FLOW":
+        play_flow_menu.draw(screen)
+
+    elif game_state == "CREDITS":
+        credits_menu.draw(screen)
 
     elif game_state == "GAME_OVER":
         game_over_menu.draw(screen, score, current_wave)

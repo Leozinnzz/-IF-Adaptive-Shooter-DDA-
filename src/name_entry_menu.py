@@ -36,6 +36,56 @@ class NameEntryMenu:
                 return
 
     def handle_input(self, event, score, wave, audio=None):
+        center_x = settings.WIDTH // 2
+        grid_width = int(settings.WIDTH * 0.62)
+        cell_w = grid_width // 9
+        cell_h = int(settings.HEIGHT * 0.085)
+        start_x = center_x - (grid_width // 2) + (cell_w // 2)
+        start_y = int(settings.HEIGHT * 0.41)
+        action_y = start_y + len(self.rows) * cell_h + int(settings.HEIGHT * 0.04)
+        action_spacing = int(settings.WIDTH * 0.22)
+        action_start_x = center_x - action_spacing
+
+        if event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN):
+            clicked = (event.type == pygame.MOUSEBUTTONDOWN and event.button == 1)
+            for r_idx, row in enumerate(self.rows):
+                for c_idx, char in enumerate(row):
+                    cell_rect = pygame.Rect(0, 0, cell_w - 10, cell_h - 10)
+                    cell_rect.center = (start_x + c_idx * cell_w, start_y + r_idx * cell_h)
+                    if cell_rect.collidepoint(event.pos):
+                        if self.cursor_row != r_idx or self.cursor_col != c_idx:
+                            self.cursor_row = r_idx
+                            self.cursor_col = c_idx
+                            if audio and not clicked:
+                                audio.play_menu_move()
+                        if clicked and len(self.player_name) < self.max_len:
+                            if audio:
+                                audio.play_menu_move()
+                            self.player_name += char
+                        return False
+
+            for a_idx, label in enumerate(self.bottom_actions):
+                btn_rect = pygame.Rect(0, 0, 170, 48)
+                btn_rect.center = (action_start_x + a_idx * action_spacing, action_y)
+                if btn_rect.collidepoint(event.pos):
+                    if self.cursor_row != len(self.rows) or self.cursor_col != a_idx:
+                        self.cursor_row = len(self.rows)
+                        self.cursor_col = a_idx
+                        if audio and not clicked:
+                            audio.play_menu_move()
+                    if clicked:
+                        if audio:
+                            audio.play_menu_move()
+                        if label == "APAGAR":
+                            self.player_name = self.player_name[:-1]
+                        elif label == "ESPAÇO" and len(self.player_name) < self.max_len and self.player_name:
+                            self.player_name += " "
+                        elif label == "PRONTO":
+                            self.score_manager.add_score(self.player_name, score, wave)
+                            return True
+                    return False
+            return False
+
         if event.type != pygame.KEYDOWN:
             return False
 
@@ -116,7 +166,7 @@ class NameEntryMenu:
                     self.player_name += char
 
         return False
-
+    
     def draw(self, screen, score=0, wave=1):
         screen.fill((6, 18, 12))
         center_x = settings.WIDTH // 2

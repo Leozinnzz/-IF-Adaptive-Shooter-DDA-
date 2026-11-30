@@ -22,13 +22,56 @@ class GameOverMenu:
             self.bg_image = pygame.Surface(self.last_size)
             self.bg_image.fill((6, 18, 12))
 
-    def handle_input(self, event):
-        if event.type == pygame.KEYDOWN:
+    def get_button_rects(self):
+        button_width = int(settings.WIDTH * 0.34)
+        button_height = int(settings.HEIGHT * 0.068)
+        spacing = int(settings.HEIGHT * 0.085)
+        center_x = settings.WIDTH // 2
+        start_y = int(settings.HEIGHT * 0.64)
+        rects = []
+        for i in range(len(self.options)):
+            center_y = start_y + (i * spacing)
+            btn_rect = pygame.Rect(0, 0, button_width, button_height)
+            btn_rect.center = (center_x, center_y)
+            rects.append(btn_rect)
+        return rects
+
+    def handle_input(self, event, audio=None):
+        rects = self.get_button_rects()
+
+        if event.type == pygame.MOUSEMOTION:
+            for i, rect in enumerate(rects):
+                if rect.collidepoint(event.pos):
+                    if self.selected_index != i:
+                        self.selected_index = i
+                        if audio:
+                            audio.play_menu_move()
+                    break
+
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            for i, rect in enumerate(rects):
+                if rect.collidepoint(event.pos):
+                    self.selected_index = i
+                    if audio:
+                        audio.play_menu_move()
+                    return self.options[i]
+
+        elif event.type == pygame.KEYDOWN:
             if event.key in (pygame.K_UP, pygame.K_w):
+                if audio:
+                    audio.play_menu_move()
                 self.selected_index = (self.selected_index - 1) % len(self.options)
             elif event.key in (pygame.K_DOWN, pygame.K_s):
+                if audio:
+                    audio.play_menu_move()
                 self.selected_index = (self.selected_index + 1) % len(self.options)
+            elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                if audio:
+                    audio.play_menu_move()
+                return self.options[self.selected_index]
 
+        return None
+    
     def get_selected_action(self):
         return self.options[self.selected_index]
 

@@ -1,5 +1,15 @@
 [
     {
+        "name": "LEOZINZZ",
+        "score": 900,
+        "wave": 1
+    },
+    {
+        "name": "TEST",
+        "score": 700,
+        "wave": 1
+    },
+    {
         "name": "JOAO",
         "score": 500,
         "wave": 1
@@ -10,18 +20,8 @@
         "wave": 1
     },
     {
-        "name": "AKDSFASF",
-        "score": 425,
-        "wave": 1
-    },
-    {
-        "name": "L",
-        "score": 300,
-        "wave": 1
-    },
-    {
-        "name": "LEOZZINZ",
-        "score": 200,
+        "name": "LEOA",
+        "score": 500,
         "wave": 1
     }
 ]
