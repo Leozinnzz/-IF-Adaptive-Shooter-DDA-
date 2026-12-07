@@ -56,12 +56,22 @@ play_flow_menu = PlayFlowMenu(main_menu.background_frames)
 credits_menu = CreditsMenu(main_menu.background_frames)
 map_music = []
 
-#Reiniciar todas as variáveis do jogo       
-def reset_game(): 
+#Configurações de escolha do jogador
+selected_config = {
+    "players": "UM JOGADOR",
+    "mode": "ENDLESS DDA",
+    "map": "ENTRADA_IFNMG",
+    "ship": "IF-01 ALPHA"
+}
+
+def reset_game(config=None): 
     global all_sprites, enemy_group, powerup_group, bullet_group, explosion_group, enemy_bullet_group, player, score, current_sanity, powerup_spawn_timer
     global current_wave, enemies_defeated_wave, enemies_required_wave
-    global current_music_state
-    # Grupos de Sprites
+    global current_music_state, selected_config
+
+    if config:
+        selected_config = config.copy()
+
     all_sprites = pygame.sprite.Group()
     enemy_group = pygame.sprite.Group()
     powerup_group = pygame.sprite.Group()
@@ -69,16 +79,15 @@ def reset_game():
     explosion_group = pygame.sprite.Group()
     enemy_bullet_group = pygame.sprite.Group()
 
-    player = Player()
+    player = Player(ship_type=selected_config.get("ship", "IF-01 ALPHA"))
     all_sprites.add(player)
 
     quantity = settings.WIDTH // 200    
 
-    #Reset do mapa e da musica
+    map_manager.set_map(selected_config.get("map", "ENTRADA_IFNMG"))
     map_manager.reset_scroll()          
     map_manager.play_map_music(audio)   
     current_music_state = "PLAYING"
-
     #inicializaçção das fases/inimigos
     allowed_enemies = map_manager.get_allowed_enemies()
     current_wave = 1; 
@@ -221,7 +230,7 @@ while running:
                     if result["action"] == "BACK_TO_MENU":
                         game_state = "MENU"
                     elif result["action"] == "START_GAME":
-                        reset_game()
+                        reset_game(result["config"])
                         game_state = "PLAYING"
 
             elif game_state == "CREDITS":

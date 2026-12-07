@@ -4,17 +4,18 @@ import settings
 
 MAP_CONFIGS = {
     1: {
-        "name": "Mapa 1: O impacto inicial",
+        "name": "Mapa 1: Entrada IFNMG",
         "enemies": ["bug", "drone_sintaxe", "AND_corrompido", "NOT_corrompido", "OR_corrompido"],
         "background_color": (30, 30, 40), 
-        "image_path": "src/assets/maps/mapa1.png",
+        "image_path": "src/assets/maps/entrada_ifnmg.png",
         "music_path": "src/assets/sounds/map1.mp3"
     }, 
     2: {
-        "name": "Mapa 2: A abstração de hardware", 
-        "enemies": [], 
+        "name": "Mapa 2: Laboratório Display", 
+        "enemies": ["bug", "drone_sintaxe", "AND_corrompido", "NOT_corrompido", "OR_corrompido"], 
         "background_color": (10, 10, 30), 
-        #"image_path": "src/assets/maps/map_2_completo.png", 
+        "image_path": "src/assets/maps/display_lab.jpg",
+        "music_path": "src/assets/sounds/map1.mp3"
     }
 }
 
@@ -83,6 +84,16 @@ class mapManager:
 
     def get_allowed_enemies(self):
         return self.config["enemies"]
+    
+    #Condicional temporaria: ajustar logo apos acressentar mais mapas
+    def set_map(self, map_name):
+        self.selected_map_name = map_name
+        if map_name == "DISPLAY_LAB":
+            self.current_map_id = 2
+        else:
+            self.current_map_id = 1
+        self.config = MAP_CONFIGS[self.current_map_id]
+        self.load_map_image()
 
     def update(self):
         if self.scroll_speed > 0:

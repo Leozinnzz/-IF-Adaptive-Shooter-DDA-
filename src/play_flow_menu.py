@@ -5,12 +5,13 @@ from PIL import Image, ImageSequence
 class PlayFlowMenu:
     def __init__(self, back_frames=None):
         self.step = "PLAYERS"
+        self.unlocked_maps = {"ENTRADA_IFNMG", "DISPLAY_LAB"}
         self.selected_index = 0
         self.selections = {
             "players": "UM JOGADOR",
             "mode": "ENDLESS DDA",
             "campaign_action": "NOVO JOGO",
-            "map": "LAB. INFORMÁTICA",
+            "map": "DISPLAY_LAB",
             "ship": "IF-01 ALPHA"
         }
 
@@ -44,22 +45,17 @@ class PlayFlowMenu:
 
     def get_options(self):
         if self.step == "PLAYERS":
-            return ["UM JOGADOR", "MULTIJOGADOR", "VOLTAR"]
+            return ["UM JOGADOR", "MULTIJOGADOR (EM BREVE)", "VOLTAR"]
 
         if self.step == "MODE":
-            if self.selections["players"] == "MULTIJOGADOR":
+            if self.selections["players"].startswith("MULTIJOGADOR"):
                 return ["ENDLESS DDA", "VOLTAR"]
-            return ["CAMPANHA", "ENDLESS DDA", "VOLTAR"]
-
-        if self.step == "CAMPAIGN_OPTIONS":
-            return ["NOVO JOGO", "CONTINUAR CAMPANHA", "ESCOLHER O MAPA", "VOLTAR"]
+            return ["CAMPANHA (EM BREVE)", "ENDLESS DDA", "VOLTAR"]
 
         if self.step == "MAP_SELECT":
-            return ["LAB. INFORMÁTICA", "CANTINA (EM BREVE)", "REFEITÓRIO (EM BREVE)", "VOLTAR"]
-
+            return ["ENTRADA_IFNMG", "DISPLAY_LAB", "EM BREVE", "VOLTAR"]
         if self.step == "SHIP_SELECT":
-            return ["IF-01 ALPHA", "DP-02 DELTA (EM BREVE)", "VOLTAR"]
-
+            return ["IF-01 ALPHA", "DP-02 DELTA", "VOLTAR"]
         return ["VOLTAR"]
 
     def go_back(self):
@@ -134,6 +130,9 @@ class PlayFlowMenu:
         return rects
 
     def _confirm_choice(self, choice, audio=None):
+        if "(EM BREVE)" in choice:
+            return None
+
         if audio:
             audio.play_menu_move()
 
@@ -146,33 +145,23 @@ class PlayFlowMenu:
             self.selections["players"] = choice
             self.step = "MODE"
             self.selected_index = 0
+
         elif self.step == "MODE":
             self.selections["mode"] = choice
             self.selected_index = 0
-            if choice == "CAMPANHA":
-                self.step = "CAMPAIGN_OPTIONS"
-            else:
-                self.step = "MAP_SELECT"
-        elif self.step == "CAMPAIGN_OPTIONS":
-            self.selections["campaign_action"] = choice
-            self.selected_index = 0
-            if choice == "ESCOLHER O MAPA":
-                self.step = "MAP_SELECT"
-            else:
-                self.selections["map"] = "LAB. INFORMÁTICA"
-                return {"action": "START_GAME", "config": self.selections.copy()}
+            self.step = "MAP_SELECT"
+
         elif self.step == "MAP_SELECT":
-            self.selections["map"] = choice
-            self.selected_index = 0
-            if self.selections["mode"] == "ENDLESS DDA":
+            if choice in self.unlocked_maps:
+                self.selections["map"] = choice
+                self.selected_index = 0
                 self.step = "SHIP_SELECT"
-            else:
-                return {"action": "START_GAME", "config": self.selections.copy()}
+
         elif self.step == "SHIP_SELECT":
             self.selections["ship"] = choice
             return {"action": "START_GAME", "config": self.selections.copy()}
         return None
-
+    
     def draw(self, surface):
         self.current_frame += self.animation_speed
         if self.current_frame >= len(self.background_frames):
