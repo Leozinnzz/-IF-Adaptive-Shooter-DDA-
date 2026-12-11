@@ -5,13 +5,13 @@ from bullet import Bullet
 PLAYER_CONFIGS = {
     "IF-01 ALPHA": {
         "image_path": "src/assets/img/IF-01 Alpha.png",
-        "size_scale": (0.07, 0.18),
+        "size_scale": (0.06, 0.14),
         "fallback_color": (0, 255, 0),
         "speed": 6
     },
     "DP-02 DELTA": {
         "image_path": "src/assets/img/DP-02 Delta.png", 
-        "size_scale": (0.09, 0.18),
+        "size_scale": (0.075, 0.14),
         "fallback_color": (0, 100, 255),
         "speed": 8
     }
@@ -56,19 +56,24 @@ class Player(pygame.sprite.Sprite):
         return False 
 
     def load_image_dynamic(self):
-        player_width = max(50, int(settings.WIDTH * self.config["size_scale"][0]))
-        player_height = max(50, int(settings.HEIGHT * self.config["size_scale"][1]))
+        player_width = max(42, int(settings.WIDTH * self.config["size_scale"][0]))
+        player_height = max(42, int(settings.HEIGHT * self.config["size_scale"][1]))
         path = self.config.get("image_path") 
         fallback_color = self.config.get("fallback_color", settings.WHITE) 
 
         try: 
             self.image = pygame.image.load(path).convert_alpha()
             self.image = pygame.transform.scale(self.image, (player_width, player_height))
-        except (pygame.error, FileNotFoundError):
+        except (pygame.error if hasattr(pygame, "error") else pygame.error, FileNotFoundError):
             self.image = pygame.Surface((player_width, player_height))
             self.image.fill(fallback_color)
 
-    def resize(self):
+    def resize(self, bounds=None):
+        if bounds and len(bounds) == 4:
+            left_b, right_b, top_b, bottom_b = bounds
+        else:
+            left_b, right_b, top_b, bottom_b = 0, settings.WIDTH, 0, settings.HEIGHT
+
         centerx = self.rect.centerx
         bottom = self.rect.bottom
 
@@ -77,7 +82,7 @@ class Player(pygame.sprite.Sprite):
 
         self.rect.centerx = centerx
         self.rect.bottom = bottom
-        self.rect.clamp_ip(pygame.Rect(0, 0, settings.WIDTH, settings.HEIGHT))
+        self.rect.clamp_ip(pygame.Rect(left_b, top_b, right_b - left_b, bottom_b - top_b))
         self.mask = pygame.mask.from_surface(self.image)
 
     def apply_speed_boost(self, multiplier=1.5): 
@@ -91,21 +96,27 @@ class Player(pygame.sprite.Sprite):
         self.flash_timer = 0
         self.invulnerable_duraction = self.shield_duration
 
-    def update(self, keys, audio):
+    def update(self, keys, audio, bounds=None):
+        if bounds and len(bounds) == 4:
+            left_b, right_b, top_b, bottom_b = bounds
+        else:
+            left_b, right_b, top_b, bottom_b = 0, settings.WIDTH, 0, settings.HEIGHT
+
         if self.speed_boost_timer > 0:
             self.speed_boost_timer -= 1
             if self.speed_boost_timer == 0:
                 self.speed = self.base_speed
 
-        if (keys[pygame.K_LEFT] or keys[pygame.K_a]) and self.rect.left > 0:
+        if (keys[pygame.K_LEFT] or keys[pygame.K_a]) and self.rect.left > left_b:
             self.rect.x -= self.speed
-        if (keys[pygame.K_RIGHT] or keys[pygame.K_d]) and self.rect.right < settings.WIDTH:
+        if (keys[pygame.K_RIGHT] or keys[pygame.K_d]) and self.rect.right < right_b:
             self.rect.x += self.speed
-
-        if (keys[pygame.K_UP] or keys[pygame.K_w]) and self.rect.top > 0:
+        if (keys[pygame.K_UP] or keys[pygame.K_w]) and self.rect.top > top_b:
             self.rect.y -= self.speed
-        if (keys[pygame.K_DOWN] or keys[pygame.K_s]) and self.rect.bottom < settings.HEIGHT:
+        if (keys[pygame.K_DOWN] or keys[pygame.K_s]) and self.rect.bottom < bottom_b:
             self.rect.y += self.speed
+
+        self.rect.clamp_ip(pygame.Rect(left_b, top_b, right_b - left_b, bottom_b - top_b))
 
         if self.invulnerable:
             self.invulnerable_timer += 1

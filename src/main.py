@@ -23,24 +23,23 @@ from name_entry_menu import NameEntryMenu
 from play_flow_menu import PlayFlowMenu
 from credits_menu import CreditsMenu
 
-
-#Compilação do jogo
+# Compilação do jogo
 if getattr(sys, "frozen", False):
     os.chdir(Path(__file__).resolve().parent)
 
 pygame.init()
 pygame.mixer.init()
 screen = pygame.display.set_mode((settings.WIDTH, settings.HEIGHT), pygame.RESIZABLE)
-pygame.display.set_caption("IF Adaptive Shooter ")
+pygame.display.set_caption("IF Adaptive Shooter")
 
 clock = pygame.time.Clock()
 font = pygame.font.SysFont("arial", 22)
 font_gameover = pygame.font.SysFont("arial", 50, bold=True)
 font_instructions = pygame.font.SysFont("arial", 20)
 
-#Controle de cadencia de tiro
+# Controle de cadência de tiro
 last_shot_time = 0
-shoot_cooldown = 120
+shoot_cooldown = 100
 
 audio = AudioManager()
 main_menu = Menu()
@@ -56,13 +55,19 @@ play_flow_menu = PlayFlowMenu(main_menu.background_frames)
 credits_menu = CreditsMenu(main_menu.background_frames)
 map_music = []
 
-#Configurações de escolha do jogador
+# Configurações de escolha do jogador
 selected_config = {
     "players": "UM JOGADOR",
     "mode": "ENDLESS DDA",
     "map": "ENTRADA_IFNMG",
     "ship": "IF-01 ALPHA"
 }
+
+def clamp_spawn_x(sprite, play_bounds):
+    left_b, right_b, _, _ = play_bounds
+    min_x = left_b + 10
+    max_x = max(min_x + 1, right_b - sprite.rect.width - 10)
+    sprite.rect.x = random.randint(min_x, max_x)
 
 def reset_game(config=None): 
     global all_sprites, enemy_group, powerup_group, bullet_group, explosion_group, enemy_bullet_group, player, score, current_sanity, powerup_spawn_timer
@@ -79,20 +84,25 @@ def reset_game(config=None):
     explosion_group = pygame.sprite.Group()
     enemy_bullet_group = pygame.sprite.Group()
 
-    player = Player(ship_type=selected_config.get("ship", "IF-01 ALPHA"))
-    all_sprites.add(player)
-
-    quantity = settings.WIDTH // 200    
-
     map_manager.set_map(selected_config.get("map", "ENTRADA_IFNMG"))
     map_manager.reset_scroll()          
     map_manager.play_map_music(audio)   
     current_music_state = "PLAYING"
-    #inicializaçção das fases/inimigos
+
+    play_bounds = map_manager.get_play_bounds()
+
+    player = Player(ship_type=selected_config.get("ship", "IF-01 ALPHA"))
+    player.rect.centerx = settings.WIDTH // 2
+    player.rect.bottom = play_bounds[3] - 10
+    all_sprites.add(player)
+
+    quantity = max(2, (play_bounds[1] - play_bounds[0]) // 180)
+
+    # Inicialização das fases/inimigos
     allowed_enemies = map_manager.get_allowed_enemies()
-    current_wave = 1; 
+    current_wave = 1
     enemies_defeated_wave = 0 
-    enemies_required_wave = 10 # Um padrão inicial
+    enemies_required_wave = 5
 
     for _ in range(quantity):
         if current_wave == 1:
@@ -100,26 +110,27 @@ def reset_game(config=None):
         elif current_wave == 2:
             enemy_type = random.choice(["AND_corrompido", "NOT_corrompido", "OR_corrompido"])
         else: 
-            random.choice(allowed_enemies)
+            enemy_type = random.choice(allowed_enemies)
+
         enemy = Enemy(enemy_type)
+        clamp_spawn_x(enemy, play_bounds)
         all_sprites.add(enemy)
         enemy_group.add(enemy)
     
     score = 0
-    max_sanity = 100
     current_sanity = 100
     powerup_spawn_timer = 0
     settings.TIME_SCALE = 1.0
 
 running = True
-game_state = "MENU" #Estados do game ["MENU" "PLAYING" "GAME_OVER"]
+game_state = "MENU"
 current_music_state = "MENU"
 
 reset_game()
 
 while running:
 
-    #Musica de menu no jogo
+    # Música de menu no jogo
     if game_state == "MENU" and current_music_state != "MENU":
         audio.play_music("src/assets/sounds/Menu.mp3")
         current_music_state = "MENU"
@@ -134,9 +145,8 @@ while running:
         audio.play_music("src/assets/sounds/game_over.mp3")
         current_music_state = "GAME_OVER"
         map_manager.reset_scroll()
-        
 
-    #Eventos no teclado
+    # Eventos no teclado e mouse
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
@@ -145,14 +155,15 @@ while running:
             settings.WIDTH = event.w
             settings.HEIGHT = event.h
 
-            player.resize()
-            player.rect.bottom = settings.HEIGHT - int(settings.HEIGHT * 0.05)
-
             map_manager.resize()
+            play_bounds = map_manager.get_play_bounds()
+
+            player.resize(play_bounds)
+            player.rect.bottom = play_bounds[3] - 10
 
             for enemy in enemy_group: 
                 enemy.resize()
-                enemy.rect.clamp_ip(pygame.Rect(0, 0, settings.WIDTH, settings.HEIGHT))
+                enemy.rect.clamp_ip(pygame.Rect(play_bounds[0], play_bounds[2], play_bounds[1] - play_bounds[0], play_bounds[3] - play_bounds[2]))
 
         elif event.type in (pygame.KEYDOWN, pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN):
             if game_state == "MENU":
@@ -185,17 +196,18 @@ while running:
                         settings.HEIGHT = 720
                         screen = pygame.display.set_mode((settings.WIDTH, settings.HEIGHT), pygame.RESIZABLE)
 
-                    player.resize()
-                    player.rect.centerx = settings.WIDTH // 2
-                    player.rect.bottom = settings.HEIGHT - int(settings.HEIGHT * 0.05)
-
                     map_manager.resize()
+                    play_bounds = map_manager.get_play_bounds()
+
+                    player.resize(play_bounds)
+                    player.rect.centerx = settings.WIDTH // 2
+                    player.rect.bottom = play_bounds[3] - 10
 
                     for enemy in enemy_group:
                         enemy.resize()
                         if isinstance(enemy, Boss):
                             enemy.resize()
-                        enemy.rect.clamp_ip(pygame.Rect(0, 0, settings.WIDTH, settings.HEIGHT))
+                        enemy.rect.clamp_ip(pygame.Rect(play_bounds[0], play_bounds[2], play_bounds[1] - play_bounds[0], play_bounds[3] - play_bounds[2]))
 
             elif game_state == "RANKING":
                 action = ranking_menu.handle_input(event, audio)
@@ -259,18 +271,21 @@ while running:
 
     keys = pygame.key.get_pressed()
 
-    # Spawn de power Up
+    # Lógica de Gameplay
     if game_state == "PLAYING":
+        play_bounds = map_manager.get_play_bounds()
+
         powerup_spawn_timer += 1
         if powerup_spawn_timer > 300:
             chosen_type = random.choice(['coffee', 'ticket', 'clock', 'shield'])
             powerup = PowerUp(chosen_type)
+            clamp_spawn_x(powerup, play_bounds)
             all_sprites.add(powerup)
             powerup_group.add(powerup)
             powerup_spawn_timer = 0
 
-        # Atualizações 
-        player.update(keys, audio)
+        # Atualizações
+        player.update(keys, audio, play_bounds)
         if keys[pygame.K_SPACE]:
             now = pygame.time.get_ticks()
             if now - last_shot_time >= shoot_cooldown:
@@ -280,14 +295,14 @@ while running:
                 bullet_group.add(bullet)
                 audio.play_sound("src/assets/sounds/laser.mp3", 0.3)
 
-        enemy_group.update(enemy_group, enemy_bullet_group)
+        enemy_group.update(enemy_group, enemy_bullet_group, play_bounds)
         powerup_group.update()
         bullet_group.update()
         explosion_group.update()
         enemy_bullet_group.update()
         map_manager.update()
 
-        # colisao
+        # Colisão tiros x inimigos
         hits = pygame.sprite.groupcollide(enemy_group, bullet_group, False, True, collided=pygame.sprite.collide_mask)
         for enemy in hits:
             enemy.health -= 30
@@ -297,18 +312,17 @@ while running:
                 score += 100
                 enemies_defeated_wave += 1 
                 
-                # Cria a explosao do inimigo atingido
                 explosion = Explosion(enemy.rect.center)
                 all_sprites.add(explosion)
                 explosion_group.add(explosion)
                 
                 enemy.kill()
 
-                # Validação para verificar se passou de fase (wave)
+                # Validação de passagem de wave
                 if enemies_defeated_wave >= enemies_required_wave:
                     current_wave += 1  
                     enemies_defeated_wave = 0
-                    enemies_required_wave += 8
+                    enemies_required_wave += 2
 
                     if current_wave == 2:
                         map_manager.trigger_scroll_transition(current_wave) 
@@ -319,7 +333,8 @@ while running:
                     elif current_wave > 3:
                         map_manager.boss_triggered = True
                         if not any(isinstance(s, Boss) for s in enemy_group):
-                            boss = Boss("ITERATOR-01") 
+                            boss = Boss("ITERATOR-01")
+                            boss.rect.centerx = settings.WIDTH // 2
                             all_sprites.add(boss)
                             enemy_group.add(boss)
                             audio.play_music("src/assets/sounds/boss_music.mp3")
@@ -327,37 +342,31 @@ while running:
                         if map_manager.boss_triggered == False:
                             audio.stop_music()
                 else:
-                        if current_wave == 1:
-                            enemy_type = random.choice(["bug", "drone_sintaxe"])
-                        elif current_wave == 2:
-                            enemy_type = random.choice(["AND_corrompido", "NOT_corrompido", "OR_corrompido"])
-                        else: 
-                            enemy_type = random.choice(map_manager.get_allowed_enemies())
-                            
-                        new_enemy = Enemy(enemy_type)
-                        all_sprites.add(new_enemy)
-                        enemy_group.add(new_enemy)
+                    if current_wave == 1:
+                        enemy_type = random.choice(["bug", "drone_sintaxe"])
+                    elif current_wave == 2:
+                        enemy_type = random.choice(["AND_corrompido", "NOT_corrompido", "OR_corrompido"])
+                    else: 
+                        enemy_type = random.choice(map_manager.get_allowed_enemies())
+                        
+                    new_enemy = Enemy(enemy_type)
+                    clamp_spawn_x(new_enemy, play_bounds)
+                    all_sprites.add(new_enemy)
+                    enemy_group.add(new_enemy)
 
-        # Colisão Power up
+        # Colisão Power-up
         powerup_collisions = pygame.sprite.spritecollide(player, powerup_group, True, collided=pygame.sprite.collide_mask)
         for p in powerup_collisions:
             ctx = {'score': score, 'sanity': current_sanity}
-            
             p.apply_effect(player, ctx, audio)
-            
             score = ctx['score']
             current_sanity = ctx['sanity']
 
-
-        #Colisao do jogador com o inimigo
+        # Colisão do jogador com inimigo
         player_colision = pygame.sprite.spritecollide(player, enemy_group, False, collided=pygame.sprite.collide_mask)
         for p in player_colision: 
-
-            #Logica quando o player for atingido
             if player.hit():
-
                 audio.play_sound("src/assets/sounds/player_hit.mp3", 0.5)
-
                 if not isinstance(p, Boss):
                     p.kill()
                 current_sanity -= 32
@@ -370,11 +379,10 @@ while running:
                         game_over_menu.selected_index = 0
                         game_state = "GAME_OVER"
 
-        #colisao do projétil w
+        # Colisão de projétil inimigo
         bullet_hits = pygame.sprite.spritecollide(player, enemy_bullet_group, False, collided=pygame.sprite.collide_mask)
         for b in bullet_hits:
             if player.hit():
-
                 audio.play_sound("src/assets/sounds/player_hit.mp3", 0.7)
                 b.kill() 
                 current_sanity -= 16
@@ -387,6 +395,7 @@ while running:
                         game_over_menu.selected_index = 0
                         game_state = "GAME_OVER"
 
+    # Renderização
     if game_state == "MENU": 
         main_menu.draw(screen)
 
@@ -398,43 +407,41 @@ while running:
 
     elif game_state in ("PLAYING", "PAUSED"):
         map_manager.draw(screen)
-        current_bg_color = map_manager.config.get("background_color", settings.BLACK)
-        
         all_sprites.draw(screen)
         enemy_bullet_group.draw(screen)
 
-        #Barra de vida do inimigo 
+        # Barra de vida dos inimigos
         for enemy in enemy_group:
             if hasattr(enemy, "draw_health_bar"):
                 enemy.draw_health_bar(screen)
 
-        # HUD (Score e waves)
-        score_text = font.render(f"Score: {score}", True, settings.WHITE)
-        wave_text = font.render(f"Wave: {current_wave} ({enemies_defeated_wave}/{enemies_required_wave})", True, settings.WHITE)
+        # 3. HUD - Wave (centralizado na plaquinha superior da moldura)
+        hud.draw_wave_banner(screen, current_wave, enemies_defeated_wave, enemies_required_wave)
 
-        scale_hud = 0.7
-    
-        hud_y = settings.HEIGHT - (170 * scale_hud) - 20
-        hud_x = int(settings.WIDTH * 0.02)
-        
+        # Moldura fina encaixada na tela inteira
+        map_manager.draw_frame(screen)
+
+        # Fontes proporcionais à resolução atual
+        hud_font = pygame.font.SysFont("arial", max(15, int(settings.HEIGHT * 0.026)), bold=True)
+        wave_font = pygame.font.SysFont("arial", max(14, int(settings.HEIGHT * 0.022)), bold=True)
+
+        # 1. HUD - Sanidade (canto inferior esquerdo, acima da borda verde)
+        scale_hud = (settings.WIDTH / 1280.0) * 0.55
+        hud_x = int(settings.WIDTH * 0.045)
+        hud_y = int(settings.HEIGHT * 0.915) - int(80 * scale_hud)
         hud.draw_sanity(screen, current_sanity, pos=(hud_x, hud_y), scale=scale_hud)
 
-        #HUD-Score
-        score_rect = score_text.get_rect() 
-        score_rect.right = int(settings.WIDTH * 0.92)
-        score_rect.bottom = settings.HEIGHT - int(settings.HEIGHT * 0.05)
+        # 2. HUD - Score (canto inferior direito, acima da borda verde)
+        score_text = hud_font.render(f"Score: {score}", True, settings.WHITE)
+        score_rect = score_text.get_rect()
+        score_rect.right = int(settings.WIDTH * 0.955)
+        score_rect.bottom = int(settings.HEIGHT * 0.945)
         screen.blit(score_text, score_rect)
 
-        #HUD-Wave
-        wave_rect = wave_text.get_rect()
-        wave_rect.centerx = settings.WIDTH // 2
-        wave_rect.bottom = settings.HEIGHT - int(settings.HEIGHT * 0.05)
-        screen.blit(wave_text, wave_rect)
 
         if game_state == "PAUSED":
             pause_menu.draw(screen)
 
-    #GAMEOVER e entrada do nome
     elif game_state == "NAME_ENTRY":
         name_entry_menu.draw(screen, score, current_wave)
 
