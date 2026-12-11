@@ -22,6 +22,7 @@ from ranking_menu import RankingMenu
 from name_entry_menu import NameEntryMenu
 from play_flow_menu import PlayFlowMenu
 from credits_menu import CreditsMenu
+from formations import spawn_squad
 
 # Compilação do jogo
 if getattr(sys, "frozen", False):
@@ -69,6 +70,13 @@ def clamp_spawn_x(sprite, play_bounds):
     max_x = max(min_x + 1, right_b - sprite.rect.width - 10)
     sprite.rect.x = random.randint(min_x, max_x)
 
+def get_wave_enemies(wave):
+    if wave == 1:
+        return ["bug", "drone_sintaxe"]
+    elif wave == 2:
+        return ["AND_corrompido", "NOT_corrompido", "OR_corrompido"]
+    return map_manager.get_allowed_enemies()
+
 def reset_game(config=None): 
     global all_sprites, enemy_group, powerup_group, bullet_group, explosion_group, enemy_bullet_group, player, score, current_sanity, powerup_spawn_timer
     global current_wave, enemies_defeated_wave, enemies_required_wave
@@ -85,7 +93,8 @@ def reset_game(config=None):
     enemy_bullet_group = pygame.sprite.Group()
 
     map_manager.set_map(selected_config.get("map", "ENTRADA_IFNMG"))
-    map_manager.reset_scroll()          
+    map_manager.is_endless = (selected_config.get("mode") == "ENDLESS DDA")
+    map_manager.reset_scroll()         
     map_manager.play_map_music(audio)   
     current_music_state = "PLAYING"
 
@@ -96,26 +105,18 @@ def reset_game(config=None):
     player.rect.bottom = play_bounds[3] - 10
     all_sprites.add(player)
 
-    quantity = max(2, (play_bounds[1] - play_bounds[0]) // 180)
-
-    # Inicialização das fases/inimigos
-    allowed_enemies = map_manager.get_allowed_enemies()
+    # Inicialização das fases/esquadrão
     current_wave = 1
     enemies_defeated_wave = 0 
     enemies_required_wave = 5
 
-    for _ in range(quantity):
-        if current_wave == 1:
-            enemy_type = random.choice(["bug", "drone_sintaxe"])
-        elif current_wave == 2:
-            enemy_type = random.choice(["AND_corrompido", "NOT_corrompido", "OR_corrompido"])
-        else: 
-            enemy_type = random.choice(allowed_enemies)
-
-        enemy = Enemy(enemy_type)
-        clamp_spawn_x(enemy, play_bounds)
-        all_sprites.add(enemy)
-        enemy_group.add(enemy)
+    squad = spawn_squad(
+        allowed_enemies=get_wave_enemies(current_wave),
+        bounds=play_bounds,
+    )
+    for member in squad:
+        all_sprites.add(member)
+        enemy_group.add(member)
     
     score = 0
     current_sanity = 100
@@ -295,12 +296,22 @@ while running:
                 bullet_group.add(bullet)
                 audio.play_sound("src/assets/sounds/laser.mp3", 0.3)
 
-        enemy_group.update(enemy_group, enemy_bullet_group, play_bounds)
+        enemy_group.update(enemy_group, enemy_bullet_group, play_bounds, player.rect.center)
         powerup_group.update()
         bullet_group.update()
         explosion_group.update()
         enemy_bullet_group.update()
         map_manager.update()
+
+        # Lança um novo esquadrão assim que o atual está no fim (mantém o ritmo após a Wave 3)
+        if len(enemy_group) <= 1 and not map_manager.boss_triggered:
+            squad = spawn_squad(
+                allowed_enemies=get_wave_enemies(current_wave),
+                bounds=play_bounds,
+            )
+            for member in squad:
+                all_sprites.add(member)
+                enemy_group.add(member)
 
         # Colisão tiros x inimigos
         hits = pygame.sprite.groupcollide(enemy_group, bullet_group, False, True, collided=pygame.sprite.collide_mask)
@@ -324,35 +335,24 @@ while running:
                     enemies_defeated_wave = 0
                     enemies_required_wave += 2
 
-                    if current_wave == 2:
-                        map_manager.trigger_scroll_transition(current_wave) 
+                    is_endless = (selected_config.get("mode") == "ENDLESS DDA")
 
-                    elif current_wave == 3:
-                        map_manager.trigger_scroll_transition(current_wave)
+                    if not is_endless:
+                        if current_wave == 2:
+                            map_manager.trigger_scroll_transition(current_wave) 
 
-                    elif current_wave > 3:
-                        map_manager.boss_triggered = True
-                        if not any(isinstance(s, Boss) for s in enemy_group):
-                            boss = Boss("ITERATOR-01")
-                            boss.rect.centerx = settings.WIDTH // 2
-                            all_sprites.add(boss)
-                            enemy_group.add(boss)
-                            audio.play_music("src/assets/sounds/boss_music.mp3")
-                            current_music_state = "BOSS"
-                        if map_manager.boss_triggered == False:
-                            audio.stop_music()
-                else:
-                    if current_wave == 1:
-                        enemy_type = random.choice(["bug", "drone_sintaxe"])
-                    elif current_wave == 2:
-                        enemy_type = random.choice(["AND_corrompido", "NOT_corrompido", "OR_corrompido"])
-                    else: 
-                        enemy_type = random.choice(map_manager.get_allowed_enemies())
-                        
-                    new_enemy = Enemy(enemy_type)
-                    clamp_spawn_x(new_enemy, play_bounds)
-                    all_sprites.add(new_enemy)
-                    enemy_group.add(new_enemy)
+                        elif current_wave == 3:
+                            map_manager.trigger_scroll_transition(current_wave)
+
+                        elif current_wave > 3:
+                            map_manager.boss_triggered = True
+                            if not any(isinstance(s, Boss) for s in enemy_group):
+                                boss = Boss("ITERATOR-01")
+                                boss.rect.centerx = settings.WIDTH // 2
+                                all_sprites.add(boss)
+                                enemy_group.add(boss)
+                                audio.play_music("src/assets/sounds/boss_music.mp3")
+                                current_music_state = "BOSS"
 
         # Colisão Power-up
         powerup_collisions = pygame.sprite.spritecollide(player, powerup_group, True, collided=pygame.sprite.collide_mask)
@@ -437,7 +437,6 @@ while running:
         score_rect.right = int(settings.WIDTH * 0.955)
         score_rect.bottom = int(settings.HEIGHT * 0.945)
         screen.blit(score_text, score_rect)
-
 
         if game_state == "PAUSED":
             pause_menu.draw(screen)

@@ -15,7 +15,7 @@ MAP_CONFIGS = {
         "enemies": ["bug", "drone_sintaxe", "AND_corrompido", "NOT_corrompido", "OR_corrompido"], 
         "background_color": (14, 18, 28), 
         "image_path": "src/assets/maps/display_lab.jpeg",
-        "music_path": "src/assets/sounds/map1.mp3"
+        "music_path": "src/assets/sounds/display_map.mp3"
     }
 }
 
@@ -24,6 +24,10 @@ class mapManager:
         self.current_map_id = current_map_id
         self.selected_map_name = "DISPLAY_LAB" if current_map_id == 2 else "ENTRADA_IFNMG"
         self.config = MAP_CONFIGS[current_map_id]
+
+        #Endless mode
+        self.is_endless = False
+        self.endless_scroll_speed = 1.0
 
         self.scroll_speed = 0
         self.target_scroll_y = 0
@@ -141,6 +145,23 @@ class mapManager:
         self.scroll_speed = 0
         self.boss_triggered = False
 
+    def update(self):
+        if self.is_endless:
+            self.scroll_y += self.endless_scroll_speed * settings.TIME_SCALE
+            if self.scroll_y >= self.bg_image.get_height():
+                self.scroll_y -= self.bg_image.get_height()
+            return
+
+        if self.scroll_speed > 0:
+            if self.scroll_y < self.target_scroll_y:
+                self.scroll_y += (self.scroll_speed * settings.TIME_SCALE)
+                if self.scroll_y >= self.target_scroll_y:
+                    self.scroll_y = self.target_scroll_y
+                    self.scroll_speed = 0
+                
+                    if self.scroll_y == 0:
+                        self.boss_triggered = True
+
     def resize(self):
         self.load_map_image()
         self.reset_scroll()
@@ -167,30 +188,21 @@ class mapManager:
         self.config = MAP_CONFIGS[self.current_map_id]
         self.load_map_image()
 
-    def update(self):
-        if self.scroll_speed > 0:
-            if self.scroll_y < self.target_scroll_y:
-                self.scroll_y += (self.scroll_speed * settings.TIME_SCALE)
-                if self.scroll_y >= self.target_scroll_y:
-                    self.scroll_y = self.target_scroll_y
-                    self.scroll_speed = 0
-                
-                    if self.scroll_y == 0:
-                        self.boss_triggered = True
 
     def draw(self, surface):
-        # 1. Fundo lateral tecnológico (Fundo_Tech.png)
         if self.backdrop_image:
             surface.blit(self.backdrop_image, (0, 0))
         else:
             bg_color = self.config.get("background_color", (14, 18, 28))
             surface.fill(bg_color if isinstance(bg_color, tuple) else (14, 18, 28))
 
-        # 2. Mapa centralizado
         offset_x = (set.WIDTH - self.bg_image.get_width()) // 2
-        surface.blit(self.bg_image, (offset_x, int(self.scroll_y)))
+        y_pos = int(self.scroll_y)
 
-        # 3. Linhas verdes delimitando a pista central
+        surface.blit(self.bg_image, (offset_x, y_pos))
+        if self.is_endless:
+            surface.blit(self.bg_image, (offset_x, y_pos - self.bg_image.get_height()))
+
         if offset_x > 0:
             py.draw.line(surface, (57, 255, 20), (offset_x, 0), (offset_x, set.HEIGHT), 2)
             py.draw.line(surface, (57, 255, 20), (offset_x + self.bg_image.get_width(), 0), (offset_x + self.bg_image.get_width(), set.HEIGHT), 2)

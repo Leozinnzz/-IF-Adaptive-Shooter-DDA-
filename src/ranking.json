@@ -1,27 +1,27 @@
 [
     {
+        "name": "NEAAW",
+        "score": 10160,
+        "wave": 8
+    },
+    {
+        "name": "LEOO",
+        "score": 7655,
+        "wave": 7
+    },
+    {
+        "name": "WLUUWO",
+        "score": 6090,
+        "wave": 6
+    },
+    {
+        "name": "LEOZINZZ",
+        "score": 3975,
+        "wave": 5
+    },
+    {
         "name": "LEO",
         "score": 2060,
         "wave": 2
-    },
-    {
-        "name": "SDASDASD",
-        "score": 1885,
-        "wave": 2
-    },
-    {
-        "name": "SSS",
-        "score": 1820,
-        "wave": 3
-    },
-    {
-        "name": "SDDDD",
-        "score": 1555,
-        "wave": 2
-    },
-    {
-        "name": "V",
-        "score": 1335,
-        "wave": 3
     }
 ]
